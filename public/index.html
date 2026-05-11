@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart-Park | Real-time Parking Dashboard</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg:        #09090f;
+      --surface:   #111120;
+      --surface2:  #181830;
+      --border:    rgba(255,255,255,0.07);
+      --accent:    #00e5ff;
+      --accent2:   #7b5ea7;
+      --green:     #00ff9d;
+      --yellow:    #ffd166;
+      --red:       #ff4d6d;
+      --text:      #e8e8f0;
+      --muted:     #5a5a78;
+      --font-head: 'Syne', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: var(--font-head);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    .shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 28px 24px 60px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 36px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 42px;
+      height: 42px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3em;
+    }
+
+    .logo-text {
+      font-size: 1.35em;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .logo-text span {
+      color: var(--accent);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .ws-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-family: var(--font-mono);
+      font-size: 0.7em;
+      color: var(--muted);
+    }
+
+    .ws-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--red);
+    }
+
+    .ws-dot.connected {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: blink 2s infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 340px 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    @media(max-width: 1024px) {
+      .grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media(max-width: 640px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s;
+    }
+
+    .card:hover {
+      border-color: rgba(0,229,255,0.2);
+    }
+
+    .card-label {
+      font-size: 0.65em;
+      font-family: var(--font-mono);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-label .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .occ-number {
+      font-size: 5em;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -4px;
+      transition: color 0.5s;
+      margin-bottom: 4px;
+    }
+
+    .occ-number.ok {
+      color: var(--green);
+    }
+
+    .occ-number.warn {
+      color: var(--yellow);
+    }
+
+    .occ-number.full {
+      color: var(--red);
+    }
+
+    .occ-sub {
+      font-family: var(--font-mono);
+      font-size: 0.75em;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .bar-track {
+      height: 8px;
+      background: var(--surface2);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.6s cubic-bezier(.4,0,.2,1), background 0.6s;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 0.7em;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .chip-ok {
+      background: rgba(0,255,157,0.12);
+      color: var(--green);
+      border: 1px solid rgba(0,255,157,0.25);
+    }
+
+    .chip-warn {
+      background: rgba(255,209,102,0.12);
+      color: var(--yellow);
+      border: 1px solid rgba(255,209,102,0.25);
+    }
+
+    .chip-full {
+      background: rgba(255,77,109,0.12);
+      color: var(--red);
+      border: 1px solid rgba(255,77,109,0.25);
+    }
+
+    .slot-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-top: 18px;
+    }
+
+    .slot-cell {
+      aspect-ratio: 1;
+      border-radius: 6px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.55em;
+      color: var(--muted);
+      transition: all 0.4s;
+    }
+
+    .slot-cell.occupied {
+      background: rgba(255,77,109,0.15);
+      border-color: rgba(255,77,109,0.4);
+      color: var(--red);
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.68em;
+      font-family: var(--font-mono);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 8px;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      padding: 11px 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .field input:focus,
+    .field select:focus {
+      border-color: var(--accent);
+    }
+
+    .field input::placeholder {
+      color: var(--muted);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 12px 18px;
+      border: none;
+      border-radius: 10px;
+      font-family: var(--font-head);
+      font-size: 0.9em;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #000;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.15);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-valet {
+      background: linear-gradient(135deg, var(--accent2), #5c4699);
+      color: #fff;
+    }
+
+    .btn-valet:hover {
+      filter: brightness(1.15);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      border-color: rgba(0,229,255,0.35);
+      transform: translateY(-1px);
+    }
+
+    .result-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.78em;
+      line-height: 1.6;
+      min-height: 48px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      transition: all 0.3s;
+      word-break: break-word;
+    }
+
+    .result-box.success {
+      border-color: rgba(0,255,157,0.3);
+      color: var(--green);
+    }
+
+    .result-box.error {
+      border-color: rgba(255,77,109,0.3);
+      color: var(--red);
+    }
+
+    .result-box.loading {
+      color: var(--accent);
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 20px 0;
+    }
+
+    .hint {
+      margin-top: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.68em;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .ticket-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(0,229,255,0.1);
+      border: 1px solid rgba(0,229,255,0.18);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.8em;
+      margin-top: 8px;
+    }
+
+    .log-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .log-header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.65em;
+      font-family: var(--font-mono);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .log-body {
+      height: 260px;
+      overflow-y: auto;
+      padding: 12px 0;
+      scroll-behavior: smooth;
+    }
+
+    .log-body::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .log-body::-webkit-scrollbar-thumb {
+      background: var(--surface2);
+      border-radius: 2px;
+    }
+
+    .log-row {
+      padding: 8px 24px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      border-left: 2px solid transparent;
+      transition: background 0.2s;
+      animation: fadeSlide 0.25s ease;
+    }
+
+    .log-row:hover {
+      background: var(--surface2);
+    }
+
+    .log-row.activity {
+      border-left-color: var(--accent);
+    }
+
+    .log-row.alert {
+      border-left-color: var(--yellow);
+    }
+
+    .log-row.error {
+      border-left-color: var(--red);
+    }
+
+    .log-row.info {
+      border-left-color: var(--accent2);
+    }
+
+    @keyframes fadeSlide {
+      from {
+        opacity: 0;
+        transform: translateY(-4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .log-time {
+      font-family: var(--font-mono);
+      font-size: 0.65em;
+      color: var(--muted);
+      white-space: nowrap;
+      padding-top: 2px;
+      min-width: 72px;
+    }
+
+    .log-msg {
+      font-family: var(--font-mono);
+      font-size: 0.78em;
+      line-height: 1.5;
+    }
+
+    .toast-stack {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .toast {
+      padding: 14px 18px;
+      border-radius: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.8em;
+      border: 1px solid;
+      backdrop-filter: blur(12px);
+      animation: toastIn 0.3s ease;
+      max-width: 320px;
+    }
+
+    .toast.warning {
+      background: rgba(255,209,102,0.12);
+      border-color: rgba(255,209,102,0.4);
+      color: var(--yellow);
+    }
+
+    .toast.full {
+      background: rgba(255,77,109,0.12);
+      border-color: rgba(255,77,109,0.4);
+      color: var(--red);
+    }
+
+    .toast.success {
+      background: rgba(0,255,157,0.12);
+      border-color: rgba(0,255,157,0.4);
+      color: var(--green);
+    }
+
+    @keyframes toastIn {
+      from {
+        opacity: 0;
+        transform: translateX(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid transparent;
+      border-top-color: currentColor;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+      vertical-align: middle;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="shell">
+
+    <header>
+      <div class="logo">
+        <div class="logo-icon">🅿</div>
+        <div class="logo-text">Smart<span>-Park</span></div>
+      </div>
+
+      <div class="header-right">
+        <div class="ws-pill">
+          <div class="ws-dot" id="wsDot"></div>
+          <span id="wsLabel">DISCONNECTED</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="grid">
+
+      <!-- Occupancy -->
+      <div class="card">
+        <div class="card-label">
+          <span class="dot"></span>
+          Slot Occupancy · Live
+        </div>
+
+        <div class="occ-number ok" id="availableNum">--</div>
+        <div class="occ-sub">slot tersedia dari <span id="totalNum">10</span></div>
+
+        <div class="bar-track">
+          <div class="bar-fill" id="barFill" style="width:100%;background:var(--green)"></div>
+        </div>
+
+        <div id="statusChip">
+          <span class="status-chip chip-ok">● Tersedia</span>
+        </div>
+
+        <div class="slot-grid" id="slotGrid"></div>
+
+        <div class="hint">
+          Visual slot akan berubah real-time mengikuti data occupancy. Slot yang merah berarti sedang terisi.
+        </div>
+      </div>
+
+      <!-- Entry Parkir + Cek Ticket -->
+      <div class="card">
+        <div class="card-label">
+          <span class="dot"></span>
+          Entry Parkir · Unary gRPC
+        </div>
+
+        <div class="field">
+          <label>Plat Nomor</label>
+          <input id="licensePlate" type="text" placeholder="Contoh: B1234XYZ" autocomplete="off" />
+        </div>
+
+        <button class="btn btn-primary" onclick="enterParking()">
+          🎫 Masuk Parkir
+        </button>
+
+        <div class="result-box" id="entryResult">
+          Masukkan plat nomor lalu klik Masuk Parkir.
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="card-label">
+          <span class="dot"></span>
+          Cek Ticket ID · Security
+        </div>
+
+        <div class="field">
+          <label>Cari Berdasarkan Plat Nomor</label>
+          <input id="checkPlate" type="text" placeholder="Contoh: P1234N" autocomplete="off" />
+        </div>
+
+        <button class="btn btn-secondary" onclick="checkTicketByPlate()">
+          🔎 Cek Ticket ID
+        </button>
+
+        <div class="result-box" id="lookupResult">
+          Masukkan plat nomor untuk mencari ticket aktif.
+        </div>
+      </div>
+
+      <!-- Valet -->
+      <div class="card">
+        <div class="card-label">
+          <span class="dot"></span>
+          Valet Coordination · Bi-directional
+        </div>
+
+        <div class="field">
+          <label>Ticket ID</label>
+          <input id="valetTicketId" type="text" placeholder="TKT-xxxxx" autocomplete="off" />
+        </div>
+
+        <div class="field">
+          <label>Aksi Valet</label>
+          <select id="valetAction">
+            <option value="parking">🚗 Parkir Mobil</option>
+            <option value="retrieve">🔑 Ambil Mobil</option>
+            <option value="status">📊 Cek Status Parkir</option>
+          </select>
+        </div>
+
+        <button class="btn btn-valet" onclick="sendValetAction()">
+          📞 Kirim ke Valet
+        </button>
+
+        <div class="result-box" id="valetResult">
+          Siap menerima instruksi valet.
+        </div>
+
+        <div class="hint">
+          Tips: gunakan fitur cek ticket berdasarkan plat, lalu Ticket ID akan otomatis masuk ke kolom ini.
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Activity Log -->
+    <div class="log-section">
+      <div class="log-header">
+        <span class="dot" style="width:6px;height:6px;border-radius:50%;background:var(--accent);display:inline-block"></span>
+        Activity Log · Real-time WebSocket Events
+      </div>
+
+      <div class="log-body" id="activityLog">
+        <div class="log-row info">
+          <span class="log-time">--:--:--</span>
+          <span class="log-msg">💡 Menunggu koneksi WebSocket...</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script>
+    // ============================================================
+    // Build slot grid
+    // ============================================================
+    const slotGrid = document.getElementById('slotGrid');
+
+    for (let i = 1; i <= 10; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'slot-cell';
+      cell.id = `slot-B-${i}`;
+      cell.textContent = `B${i}`;
+      slotGrid.appendChild(cell);
+    }
+
+    let ws = null;
+    let pendingValet = false;
+    let pendingLookup = false;
+
+    // Simpan slot yang diketahui dari browser session.
+    // Ini membantu supaya slot yang keluar bisa dimatikan secara visual.
+    let occupiedSlots = new Set();
+
+    // ============================================================
+    // WebSocket connection
+    // ============================================================
+    function connectWebSocket() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${location.host}`);
+
+      ws.onopen = () => {
+        setWsStatus(true);
+        addLog('✅ Terhubung ke Smart-Park server', 'info');
+        ws.send(JSON.stringify({ type: 'GET_STATUS' }));
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          handleMsg(msg);
+        } catch (err) {
+          console.error('Parse error:', err);
+          addLog('❌ Gagal membaca pesan dari server', 'error');
+        }
+      };
+
+      ws.onerror = () => {
+        setWsStatus(false);
+        addLog('❌ WebSocket error', 'error');
+      };
+
+      ws.onclose = () => {
+        setWsStatus(false);
+        addLog('🔌 Terputus — mencoba reconnect dalam 3 detik…', 'error');
+        setTimeout(connectWebSocket, 3000);
+      };
+    }
+
+    function setWsStatus(connected) {
+      document.getElementById('wsDot').className = 'ws-dot' + (connected ? ' connected' : '');
+      document.getElementById('wsLabel').textContent = connected ? 'CONNECTED' : 'DISCONNECTED';
+    }
+
+    // ============================================================
+    // Main WebSocket message handler
+    // ============================================================
+    function handleMsg(msg) {
+      switch (msg.type) {
+        case 'OCCUPANCY_UPDATE':
+        case 'STATUS_SNAPSHOT':
+          updateOccupancy(msg.data);
+          break;
+
+        case 'ALERT':
+          showToast(msg.data.message, msg.data.level === 'FULL' ? 'full' : 'warning');
+          addLog(`⚠️ ${msg.data.message}`, 'alert');
+          break;
+
+        case 'ACTIVITY_LOG':
+          addLog(msg.data.message, 'activity');
+          break;
+
+        case 'COMMAND_RESULT':
+          handleResult(msg);
+          break;
+
+        case 'ERROR':
+          addLog(`❌ ${msg.message || 'Terjadi error dari server'}`, 'error');
+          break;
+
+        default:
+          console.log('Unknown message:', msg);
+      }
+    }
+
+    // ============================================================
+    // Occupancy display
+    // ============================================================
+    function updateOccupancy(data) {
+      const avail = data.availableSlots ?? data.available_slots ?? 0;
+      const total = data.totalSlots ?? data.total_slots ?? 10;
+      const pct = total > 0 ? (avail / total) * 100 : 0;
+
+      document.getElementById('availableNum').textContent = avail;
+      document.getElementById('totalNum').textContent = total;
+
+      const bar = document.getElementById('barFill');
+      bar.style.width = `${pct}%`;
+
+      const numEl = document.getElementById('availableNum');
+      const chipEl = document.getElementById('statusChip');
+
+      if (avail === 0) {
+        numEl.className = 'occ-number full';
+        bar.style.background = 'var(--red)';
+        chipEl.innerHTML = '<span class="status-chip chip-full">● Penuh</span>';
+      } else if (avail <= 3) {
+        numEl.className = 'occ-number warn';
+        bar.style.background = 'var(--yellow)';
+        chipEl.innerHTML = '<span class="status-chip chip-warn">● Hampir Penuh</span>';
+      } else {
+        numEl.className = 'occ-number ok';
+        bar.style.background = 'var(--green)';
+        chipEl.innerHTML = '<span class="status-chip chip-ok">● Tersedia</span>';
+      }
+
+      updateSlotGridByCount(avail, total);
+      repaintKnownSlots();
+    }
+
+    function updateSlotGridByCount(avail, total) {
+      const occupied = total - avail;
+
+      for (let i = 1; i <= total; i++) {
+        const cell = document.getElementById(`slot-B-${i}`);
+        if (!cell) continue;
+
+        if (i <= occupied) {
+          cell.classList.add('occupied');
+        } else {
+          cell.classList.remove('occupied');
+        }
+      }
+    }
+
+    function repaintKnownSlots() {
+      if (occupiedSlots.size === 0) return;
+
+      for (let i = 1; i <= 10; i++) {
+        const slotName = `B-${i}`;
+        const cell = document.getElementById(`slot-B-${i}`);
+        if (!cell) continue;
+
+        if (occupiedSlots.has(slotName)) {
+          cell.classList.add('occupied');
+        } else {
+          cell.classList.remove('occupied');
+        }
+      }
+    }
+
+    // ============================================================
+    // Commands
+    // ============================================================
+    function enterParking() {
+      const plate = document.getElementById('licensePlate').value.trim();
+
+      if (!plate) {
+        setResult('entryResult', '❌ Mohon masukkan plat nomor.', 'error');
+        addLog('❌ Plat nomor kosong', 'error');
+        return;
+      }
+
+      if (!isSocketReady()) {
+        setResult('entryResult', '❌ WebSocket belum terhubung.', 'error');
+        return;
+      }
+
+      ws.send(JSON.stringify({
+        type: 'ENTER_PARKING',
+        licensePlate: plate
+      }));
+
+      setResult('entryResult', '<span class="spinner"></span> Memproses entry parkir…', 'loading');
+      addLog(`📤 ENTER_PARKING → ${escapeHtml(plate)}`, 'activity');
+    }
+
+    function checkTicketByPlate() {
+      const plate = document.getElementById('checkPlate').value.trim();
+
+      if (!plate) {
+        setResult('lookupResult', '❌ Mohon masukkan plat nomor.', 'error');
+        addLog('❌ Plat nomor kosong saat cek ticket', 'error');
+        return;
+      }
+
+      if (!isSocketReady()) {
+        setResult('lookupResult', '❌ WebSocket belum terhubung.', 'error');
+        return;
+      }
+
+      pendingLookup = true;
+
+      ws.send(JSON.stringify({
+        type: 'CHECK_TICKET_BY_PLATE',
+        licensePlate: plate
+      }));
+
+      setResult('lookupResult', '<span class="spinner"></span> Mencari ticket aktif…', 'loading');
+      addLog(`📤 CHECK_TICKET_BY_PLATE → ${escapeHtml(plate)}`, 'activity');
+
+      setTimeout(() => {
+        if (pendingLookup) {
+          pendingLookup = false;
+
+          const box = document.getElementById('lookupResult');
+          if (box.classList.contains('loading')) {
+            setResult(
+              'lookupResult',
+              '⏱️ Timeout — server belum merespons. Pastikan command CHECK_TICKET_BY_PLATE sudah ditambahkan di websocket-server.js dan server.js.',
+              'error'
+            );
+          }
+        }
+      }, 5000);
+    }
+
+    function sendValetAction() {
+      const ticketId = document.getElementById('valetTicketId').value.trim();
+      const action = document.getElementById('valetAction').value;
+
+      if ((action === 'parking' || action === 'retrieve') && !ticketId) {
+        setResult('valetResult', `❌ Ticket ID diperlukan untuk aksi "${action}".`, 'error');
+        addLog(`❌ Ticket ID kosong untuk ${action}`, 'error');
+        return;
+      }
+
+      if (!isSocketReady()) {
+        setResult('valetResult', '❌ WebSocket belum terhubung.', 'error');
+        return;
+      }
+
+      pendingValet = true;
+
+      ws.send(JSON.stringify({
+        type: 'VALET_ACTION',
+        action: action,
+        ticketId: ticketId,
+        valetId: 'WEB-VALET-' + Date.now(),
+        location: 'web_interface'
+      }));
+
+      setResult('valetResult', '<span class="spinner"></span> Menghubungi valet…', 'loading');
+      addLog(`📤 VALET_ACTION → ${escapeHtml(action)} ${ticketId ? `[${escapeHtml(ticketId)}]` : ''}`, 'activity');
+
+      setTimeout(() => {
+        if (pendingValet) {
+          pendingValet = false;
+
+          const box = document.getElementById('valetResult');
+          if (box.classList.contains('loading')) {
+            setResult('valetResult', '⏱️ Timeout — server tidak merespons. Pastikan gRPC server aktif.', 'error');
+          }
+        }
+      }, 5000);
+    }
+
+    function isSocketReady() {
+      return ws && ws.readyState === WebSocket.OPEN;
+    }
+
+    // ============================================================
+    // Command result handler
+    // ============================================================
+    function handleResult(msg) {
+      if (msg.command === 'ENTER_PARKING') {
+        handleEntryResult(msg);
+        return;
+      }
+
+      if (msg.command === 'VALET_ACTION') {
+        handleValetResult(msg);
+        return;
+      }
+
+      if (msg.command === 'CHECK_TICKET_BY_PLATE') {
+        handleLookupResult(msg);
+        return;
+      }
+    }
+
+    function handleEntryResult(msg) {
+      if (msg.success) {
+        const d = msg.data;
+
+        if (d.slotNumber) {
+          occupiedSlots.add(d.slotNumber);
+          repaintKnownSlots();
+        }
+
+        setResult(
+          'entryResult',
+          `✅ Parkir berhasil!
+🎫 Ticket ID: ${d.ticketId}
+📌 Slot: ${d.slotNumber}
+📝 Simpan Ticket ID ini untuk proses valet / keluar parkir.`,
+          'success'
+        );
+
+        document.getElementById('licensePlate').value = '';
+
+        // Auto-fill ticket ke valet supaya security tidak perlu copy manual
+        document.getElementById('valetTicketId').value = d.ticketId;
+
+        showToast(`Ticket dibuat: ${d.ticketId}`, 'success');
+      } else {
+        setResult('entryResult', `❌ Gagal: ${msg.error}`, 'error');
+      }
+    }
+
+    function handleValetResult(msg) {
+      pendingValet = false;
+
+      const d = msg.data || {};
+      const isError = !msg.success || d.status === 'ERROR';
+
+      if (isError) {
+        setResult('valetResult', `❌ Gagal: ${msg.error || d.instruction || 'Valet error'}`, 'error');
+        return;
+      }
+
+      const slot = d.assignedSlot ? `\n📌 Slot: ${d.assignedSlot}` : '';
+
+      setResult(
+        'valetResult',
+        `✅ [${d.status}] ${d.instruction}${slot}`,
+        'success'
+      );
+
+      const action = document.getElementById('valetAction').value;
+
+      // Kalau aksi retrieve berhasil, kosongkan slot secara visual.
+      // Data occupancy real tetap berasal dari server.
+      if (action === 'retrieve' && d.assignedSlot) {
+        occupiedSlots.delete(d.assignedSlot);
+        repaintKnownSlots();
+        showToast(`Mobil keluar dari ${d.assignedSlot}`, 'success');
+      }
+    }
+
+    function handleLookupResult(msg) {
+      pendingLookup = false;
+
+      const d = msg.data || {};
+      const isError = !msg.success || d.status === 'ERROR';
+
+      if (isError) {
+        setResult('lookupResult', `❌ ${msg.error || d.instruction || 'Ticket tidak ditemukan'}`, 'error');
+        return;
+      }
+
+      setResult(
+        'lookupResult',
+        `✅ Data ditemukan!
+${d.instruction}`,
+        'success'
+      );
+
+      // Ambil Ticket ID dari teks response server
+      const ticketMatch = String(d.instruction || '').match(/Ticket ID:\s*(TKT-[A-Za-z0-9-]+)/);
+
+      if (ticketMatch) {
+        const ticketId = ticketMatch[1];
+        document.getElementById('valetTicketId').value = ticketId;
+
+        setResult(
+          'lookupResult',
+          `✅ Data ditemukan!
+${d.instruction}
+
+🎫 Ticket ID otomatis dimasukkan ke kolom valet.`,
+          'success'
+        );
+      }
+
+      if (d.assignedSlot) {
+        occupiedSlots.add(d.assignedSlot);
+        repaintKnownSlots();
+      }
+    }
+
+    // ============================================================
+    // UI helpers
+    // ============================================================
+    function setResult(id, html, state = '') {
+      const el = document.getElementById(id);
+      el.innerHTML = String(html).replace(/\n/g, '<br>');
+      el.className = 'result-box' + (state ? ` ${state}` : '');
+    }
+
+    function addLog(message, type = 'info') {
+      const log = document.getElementById('activityLog');
+      const row = document.createElement('div');
+      row.className = `log-row ${type}`;
+
+      const time = new Date().toLocaleTimeString('id-ID', {
+        hour12: false
+      });
+
+      row.innerHTML = `
+        <span class="log-time">${time}</span>
+        <span class="log-msg">${message}</span>
+      `;
+
+      log.insertBefore(row, log.firstChild);
+
+      while (log.children.length > 80) {
+        log.removeChild(log.lastChild);
+      }
+    }
+
+    function showToast(message, kind = 'warning') {
+      const stack = document.getElementById('toastStack');
+      const toast = document.createElement('div');
+
+      toast.className = `toast ${kind}`;
+      toast.textContent = message;
+
+      stack.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.4s';
+
+        setTimeout(() => {
+          toast.remove();
+        }, 400);
+      }, 5000);
+    }
+
+    function escapeHtml(text) {
+      return String(text)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    // ============================================================
+    // Enter key support
+    // ============================================================
+    document.getElementById('licensePlate').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') enterParking();
+    });
+
+    document.getElementById('checkPlate').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') checkTicketByPlate();
+    });
+
+    document.getElementById('valetTicketId').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendValetAction();
+    });
+
+    // ============================================================
+    // Boot
+    // ============================================================
+    connectWebSocket();
+  </script>
+</body>
+</html>

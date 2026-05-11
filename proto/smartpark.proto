@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package smartpark;
+
+// Service 1: Parking Entry (Unary)
+service ParkingEntryService {
+  rpc EnterParking (EntryRequest) returns (TicketResponse);
+}
+
+// Service 2: Occupancy Monitor (Server-side streaming)
+service OccupancyMonitorService {
+  rpc SubscribeOccupancy (Empty) returns (stream OccupancyUpdate);
+}
+
+// Service 3: Valet Coordination (Bi-directional streaming)
+service ValetCoordinationService {
+  rpc CoordinateValet (stream ValetRequest) returns (stream ValetResponse);
+}
+
+message EntryRequest {
+  string license_plate = 1;
+}
+
+message TicketResponse {
+  string ticket_id = 1;
+  string slot_number = 2;
+  string message = 3;
+}
+
+message OccupancyUpdate {
+  int32 total_slots = 1;
+  int32 available_slots = 2;
+  string last_update = 3;
+}
+
+message ValetRequest {
+  string valet_id = 1;
+  string ticket_id = 2;
+  string action = 3; // "parking", "retrieve", "status"
+  string location = 4;
+}
+
+message ValetResponse {
+  string status = 1;
+  string instruction = 2;
+  string assigned_slot = 3;
+}
+
+message Empty {}
